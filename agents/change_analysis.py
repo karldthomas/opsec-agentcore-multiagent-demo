@@ -1,8 +1,14 @@
-"""Deployment and configuration-change specialist."""
+"""Deployment and configuration-change specialist.
+
+This convenience wrapper delegates all invocation and output handling to the
+shared `AgentSession` implementation.
+"""
 
 from .session import AgentSession
 
 
 class ChangeAnalysisAgent(AgentSession):
+    """Bind a session to the `change-agent` role."""
+
     def __init__(self, client) -> None:
         super().__init__(client, "change-agent")

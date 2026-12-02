@@ -18,6 +18,12 @@ from .roles import AGENT_ROLES
 
 
 class LocalStubClient:
+    """Deterministic client implementing the same interface as Harness.
+
+    Each specialist branch calls a fixed read-only tool set so tests exercise
+    session, evidence, and output handling without model nondeterminism.
+    """
+
     def __init__(self, catalog: ToolCatalog, evidence: EvidenceStore) -> None:
         self.catalog = catalog
         self.evidence = evidence
@@ -43,6 +49,9 @@ class LocalStubClient:
     def invoke(self, context: InvocationContext, prompt: str) -> HarnessInvocationResult:
         role = context.role
         responses: list[dict[str, Any]] = []
+        # The stub mirrors the three specialist lanes used by the real
+        # coordinator. The orchestrator branch intentionally returns no tool
+        # calls because reconciliation is handled by the workflow layer.
         if role == "telemetry-agent":
             responses = [
                 self._call(context, "query_cloudwatch_metrics", {"service": "orders-service"}),
@@ -97,6 +106,8 @@ class LocalStubClient:
             {},
             (),
             {
+                # Make it explicit in diagnostics that this is a deterministic
+                # substitute, not evidence that AgentCore applied a skill.
                 "skills": list(AGENT_ROLES[role].skills),
                 "definitions": list(AGENT_ROLES[role].skill_definitions()),
                 "status": "not_applied",

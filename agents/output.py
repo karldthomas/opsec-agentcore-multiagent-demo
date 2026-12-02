@@ -1,4 +1,9 @@
-"""Parse bounded structured agent output without exposing private reasoning."""
+"""Parse bounded structured agent output without exposing private reasoning.
+
+The parser is the boundary between provider text and persisted workflow data.
+It accepts a small amount of harmless formatting variation, then requires
+the fields needed to cite evidence and route bounded follow-up work.
+"""
 
 from __future__ import annotations
 
@@ -18,6 +23,8 @@ class AgentOutputError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class ParsedAgentOutput:
+    """Validated output shape consumed by the workflow and evidence store."""
+
     findings: tuple[dict[str, Any], ...]
     hypotheses: tuple[dict[str, Any], ...]
     unresolved_questions: tuple[str, ...]
@@ -43,6 +50,8 @@ def _json_object(text: str) -> dict[str, Any]:
     try:
         payload = json.loads(candidate)
     except json.JSONDecodeError as exc:
+        # Fall back to the first complete JSON object so a brief model preface
+        # or trailing sentence does not require a second model turn.
         # Bedrock models sometimes add one short lead-in sentence or trailing
         # text despite the JSON-only instruction. Decode the first complete
         # object without retaining the surrounding prose.
@@ -94,6 +103,7 @@ def _confidence(value: Any, path: str) -> float:
 
 
 def parse_agent_output(text: str) -> ParsedAgentOutput:
+    """Validate provider text and normalize permitted shorthand forms."""
     payload = _json_object(text)
     findings = payload.get("findings", [])
     hypotheses = payload.get("hypotheses", [])
@@ -125,6 +135,8 @@ def parse_agent_output(text: str) -> ParsedAgentOutput:
     ]
     if not all(isinstance(item, dict) for item in recommendations):
         raise AgentOutputError("recommendations must be a list of objects or strings")
+    # Findings and hypotheses are validated separately because findings must
+    # cite evidence while hypotheses refer to finding IDs.
     normalized_findings: list[dict[str, Any]] = []
     for index, finding in enumerate(findings):
         for field in ("claim_type", "statement", "evidence_ids", "confidence"):

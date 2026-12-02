@@ -1,4 +1,10 @@
-"""Role-scoped Harness session invocation and output contract."""
+"""Role-scoped Harness session invocation and output contract.
+
+`AgentSession` is the main application boundary for one role. It combines
+static role configuration, optional Registry resolution, client invocation,
+evidence materialization, and structured-output validation without owning
+workflow stage transitions.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +18,8 @@ from .roles import AGENT_ROLES
 
 @dataclass(frozen=True, slots=True)
 class AgentSessionResult:
+    """Pair a provider result with the parsed output expected by the workflow."""
+
     role: str
     invocation: HarnessInvocationResult
     output: ParsedAgentOutput | None
@@ -23,6 +31,8 @@ class AgentSessionResult:
 
 
 class AgentSession:
+    """Invoke one configured role and return a bounded structured result."""
+
     def __init__(
         self,
         client: AgentCoreHarnessClient,
@@ -62,6 +72,9 @@ class AgentSession:
 
         for call in invocation.tool_calls:
             name = str(call.get("name") or "").strip()
+            # Harness may return a qualified Gateway name such as
+            # ``target___query_cloudwatch_metrics``; the local catalog uses the
+            # unqualified operation name.
             if "___" in name:
                 name = name.rsplit("___", 1)[1]
             if name not in self.catalog.names() or not self.catalog.spec(name).read_only:
@@ -92,6 +105,7 @@ class AgentSession:
         registry_record: str | None = None,
         context: dict[str, Any] | None = None,
     ) -> str:
+        """Build the prompt that binds objective, scope, and output schema."""
         role = AGENT_ROLES[self.role]
         return (
             f"Investigation objective: {objective}\n"
@@ -131,6 +145,8 @@ class AgentSession:
     ) -> AgentSessionResult:
         approved_record = registry_record
         if self.registry_resolver is not None:
+            # Registry discovery can narrow an approved record, but it never
+            # becomes a model-controlled source of permissions.
             # Resolver enforces approved status and the static role allowlist;
             # model-supplied record names are never trusted as authority.
             record = self.registry_resolver.resolve_agent(self.role)
@@ -166,6 +182,8 @@ class AgentSession:
         try:
             output = parse_agent_output(invocation.text)
         except Exception as exc:
+            # A malformed response is a schema problem, not a reason to widen
+            # the role or restart the investigation with different authority.
             # Keep a transient schema error from failing the whole parallel
             # branch. The repair turn uses the same role/run binding and does
             # not add any capability or authorization.

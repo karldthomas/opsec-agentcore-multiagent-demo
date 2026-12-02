@@ -27,6 +27,8 @@ class HarnessInvocationError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class InvocationContext:
+    """Correlation and tenancy binding carried through one Harness request."""
+
     scenario_run_id: str
     role: str
     session_id: str
@@ -47,6 +49,9 @@ class InvocationContext:
     ) -> "InvocationContext":
         if role not in AGENT_ROLES:
             raise HarnessInvocationError(f"unknown agent role: {role}")
+        # The digest makes a managed session recognizable as belonging to the
+        # same tenant, actor, run, and role without putting those values in the
+        # session ID itself.
         binding = hashlib.sha256(f"{tenant_id}:{actor_id}:{scenario_run_id}:{role}".encode("utf-8")).hexdigest()[:24]
         supplied = str(session_id or "").strip()
         if supplied and len(supplied) < 33:
@@ -70,6 +75,8 @@ class InvocationContext:
 
 @dataclass(frozen=True, slots=True)
 class HarnessEvent:
+    """One normalized event from the streaming ``InvokeHarness`` response."""
+
     event_type: str
     sequence: int
     context: InvocationContext
@@ -108,6 +115,8 @@ class HarnessEvent:
 
 @dataclass(frozen=True, slots=True)
 class HarnessInvocationResult:
+    """Bounded result retained after a Harness stream has completed."""
+
     context: InvocationContext
     text: str
     stop_reason: str | None
@@ -121,6 +130,7 @@ class HarnessInvocationResult:
 
     @property
     def succeeded(self) -> bool:
+        """Return whether the stream completed without a provider error."""
         return not self.errors and self.stop_reason not in {
             "runtime_client_error",
             "internal_server_exception",
@@ -199,7 +209,12 @@ class HarnessInvocationResult:
 
 
 class AgentCoreHarnessClient:
-    """Thin wrapper around the managed ``InvokeHarness`` API."""
+    """Thin wrapper around the managed ``InvokeHarness`` API.
+
+    Harness owns model reasoning and tool selection. This client supplies the
+    role prompt and Gateway binding, then translates provider events into the
+    application's stable result types.
+    """
 
     def __init__(
         self,
@@ -237,6 +252,9 @@ class AgentCoreHarnessClient:
     def _config(self, context: InvocationContext, role: AgentRole) -> dict[str, Any]:
         tools: list[dict[str, Any]] = []
         if self.gateway_arn:
+            # A Gateway is exposed as one Harness tool surface. The Gateway
+            # itself exposes the qualified operations and enforces their role
+            # and policy checks downstream.
             tools.append(
                 {
                     "type": "agentcore_gateway",
@@ -291,6 +309,9 @@ class AgentCoreHarnessClient:
                 sequence += 1
                 if not isinstance(raw_event, dict) or not raw_event:
                     continue
+                # Bedrock event streams use the event name as the single key;
+                # normalize the payload so callers do not depend on that wire
+                # representation.
                 event_type, payload = next(iter(raw_event.items()))
                 if not isinstance(payload, dict):
                     payload = {"value": payload}
@@ -326,6 +347,9 @@ class AgentCoreHarnessClient:
     ) -> HarnessInvocationResult:
         role = AGENT_ROLES[context.role]
         events = tuple(self.stream(context, prompt, on_event=on_event))
+        # Keep extraction of text, tool calls, usage, and errors in one place;
+        # session.py can then apply its output and evidence rules consistently
+        # to cloud and local clients.
         text = "".join(event.text_delta for event in events)
         stop_reason = next(
             (
