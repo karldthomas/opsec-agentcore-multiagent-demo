@@ -1,0 +1,12 @@
+{
+  "Description": "OpsFusion authenticated application parameters.",
+  "Configuration": [
+    {"Key": "EnvironmentName", "Value": "${ENVIRONMENT_NAME}", "Default": "dev"},
+    {"Key": "DeploymentContractVersion", "Value": "${DEPLOYMENT_CONTRACT_VERSION}", "Default": "opsfusion.v1"},
+    {"Key": "ReleaseId", "Value": "${RELEASE_ID}", "Default": "local"},
+    {"Key": "HarnessArn", "Value": "${CF_OUT_HarnessArn}", "Default": ""},
+    {"Key": "GatewayArn", "Value": "${CF_OUT_GatewayArn}", "Default": ""},
+    {"Key": "MemoryArn", "Value": "${CF_OUT_MemoryArn}", "Default": ""},
+    {"Key": "RegistryId", "Value": "${CF_OUT_RegistryId}", "Default": ""}
+  ]
+}

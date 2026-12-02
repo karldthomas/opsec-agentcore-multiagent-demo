@@ -36,14 +36,27 @@ steps:
     handler: run_tests
     before: [00-foundation]
   - id: validate-contracts
-    handler: validate_templates
+    handler: validate_contracts
     before: [00-foundation]
   - id: check-aws-identity
     handler: check_aws_identity
     before: [00-foundation]
   - id: build-web
     handler: build_web
-    before: [07-web]
+    before: [06-application, 07-web]
   - id: reconcile-registry
     handler: reconcile_registry
+    after: [06-application]
+    before: [07-web]
+  - id: publish-runbooks
+    handler: publish_runbooks
+    after: [03-knowledge]
+    before: [04-agentcore]
+  - id: finalize-agentcore-policy
+    handler: finalize_agentcore_policy
     after: [04-agentcore]
+    before: [05-workflow]
+  - id: publish-web
+    handler: publish_web
+    after: [07-web]
+    before: [08-observability-evaluation]

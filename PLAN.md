@@ -714,8 +714,13 @@ Deployment mechanics:
   `infrastructure/cloudformation/build/deployment-context-dev.json`.
 - Persist CloudFormation outputs as `CF_OUT_*` values for downstream stacks.
 - Rehydrate predecessor outputs from CloudFormation for targeted retries.
-- Deploy SAM-transformed stacks through `sam build` and `sam deploy`.
-- Deploy non-SAM templates through `aws cloudformation deploy`.
+- Deploy every stack, including native CloudFormation-only templates, through
+  `sam build` followed by `sam deploy`.
+- Keep `aws cloudformation` usage read-only for output hydration and
+  verification; it is never a stack-write adapter.
+- Keep manifest validation, plan/context resolution, SAM execution, repository
+  validation, and lifecycle orchestration in separate repo-local Python
+  modules.
 - Support `--stack` for a single stack and `--from` for a stack plus all
   downstream dependents.
 - Use unique release IDs and stable artifact prefixes.

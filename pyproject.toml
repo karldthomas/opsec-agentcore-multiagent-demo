@@ -27,4 +27,4 @@ addopts = "-q"
 pythonpath = ["."]
 
 [tool.setuptools.packages.find]
-include = ["contracts*", "simulator*", "evidence*", "agents*", "workflow*", "gateway*", "knowledge*", "memory*", "evaluation*", "apps*"]
+include = ["cloudformation*", "contracts*", "simulator*", "evidence*", "agents*", "workflow*", "gateway*", "knowledge*", "memory*", "evaluation*", "apps*"]

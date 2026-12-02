@@ -1,1 +1,1 @@
-"""Manifest-driven CloudFormation/SAM deployment."""
+"""Compatibility package for the canonical top-level cloudformation helpers."""

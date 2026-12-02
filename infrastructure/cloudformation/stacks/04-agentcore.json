@@ -1,0 +1,13 @@
+{
+  "Description": "OpsFusion AgentCore resource parameters.",
+  "Configuration": [
+    {"Key": "EnvironmentName", "Value": "${ENVIRONMENT_NAME}", "Default": "dev"},
+    {"Key": "DeploymentContractVersion", "Value": "${DEPLOYMENT_CONTRACT_VERSION}", "Default": "opsfusion.v1"},
+    {"Key": "ReleaseId", "Value": "${RELEASE_ID}", "Default": "local"},
+    {"Key": "GatewayExecutionRoleArn", "Value": "${CF_OUT_GatewayExecutionRoleArn}"},
+    {"Key": "HarnessExecutionRoleArn", "Value": "${CF_OUT_HarnessExecutionRoleArn}"},
+    {"Key": "GatewayTargetFunctionArn", "Value": "${CF_OUT_GatewayTargetFunctionArn}"},
+    {"Key": "PolicyEngineArn", "Value": "${CF_OUT_PolicyEngineArn}", "Default": ""},
+    {"Key": "ModelId", "Value": "${MODEL_ID}", "Default": "us.amazon.nova-2-lite-v1:0"}
+  ]
+}

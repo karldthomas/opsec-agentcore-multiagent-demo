@@ -1,0 +1,4 @@
+# Deployment-host dependency only.  Lambda source staging uses the repository
+# root requirements.txt and never packages this file into the application.
+boto3>=1.40,<2
+

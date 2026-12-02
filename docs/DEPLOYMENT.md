@@ -10,10 +10,13 @@ There is one deployment entry point: `deploy-all.sh`.
 ## What the deployment does
 
 The runner calls
-[`infrastructure/cloudformation/orchestrate.py`](../infrastructure/cloudformation/orchestrate.py),
-which reads the manifest, runs the declared checks, delegates each stack to
-the SAM/CloudFormation adapter, saves outputs, and publishes synthetic
-runbooks and the versioned web artifact.
+[`cloudformation/orchestrate.py`](../cloudformation/orchestrate.py), which reads
+the manifest, runs the declared checks, delegates every stack to the
+SAM-only adapter, saves outputs, and publishes synthetic runbooks and the
+versioned web artifact. The older
+[`infrastructure/cloudformation/`](../infrastructure/cloudformation/) Python
+paths remain compatibility entry points; they are not a second deployment
+implementation.
 
 The generated context is a retry cache, not source code:
 
@@ -56,12 +59,13 @@ Run the local checks directly while iterating:
 
 ```bash
 python3 -m pytest -q
-python3 -m compileall -q agents apps contracts evaluation evidence gateway infrastructure knowledge memory registry simulator workflow
+python3 -m compileall -q agents apps cloudformation contracts evaluation evidence gateway infrastructure knowledge memory registry simulator workflow
 (cd apps/web && npm test && npm run build)
+python3 -m cloudformation.validate --require-cfn-lint
 ```
 
-Run a non-mutating deployment plan to resolve the selected manifest path and
-stack order without calling CloudFormation:
+Run a non-mutating deployment plan to validate configuration, resolve the
+selected manifest path, and inspect stack order without calling AWS:
 
 ```bash
 ./deploy-all.sh \
@@ -70,6 +74,26 @@ stack order without calling CloudFormation:
   --profile "$AWS_PROFILE" \
   --region "$AWS_REGION"
 ```
+
+## Deployment modules
+
+The deployment implementation is split into small, commented helpers:
+
+- [`cloudformation/manifest.py`](../cloudformation/manifest.py) validates the
+  graph, configuration pairing, names, and lifecycle boundaries.
+- [`cloudformation/deploy.py`](../cloudformation/deploy.py) resolves plans and
+  hydrates the retry context; it never writes a stack.
+- [`cloudformation/sam_deploy.py`](../cloudformation/sam_deploy.py) is the only
+  stack-write adapter and always runs `sam build` followed by `sam deploy`.
+- [`cloudformation/orchestrate.py`](../cloudformation/orchestrate.py) runs
+  allow-listed lifecycle handlers at manifest-declared boundaries.
+- [`cloudformation/validate.py`](../cloudformation/validate.py) performs
+  repository-only contract checks and optional `cfn-lint`/SAM build checks.
+- [`infrastructure/cloudformation/stacks/`](../infrastructure/cloudformation/stacks/)
+  contains templates and their matching JSON parameter configurations.
+
+Native CloudFormation-only templates remain native templates; they do not need
+the SAM transform. They still use the SAM CLI for both build and deploy.
 
 ## Full deployment
 
@@ -83,6 +107,11 @@ Use a unique release ID for each intentional deployment attempt:
   --region "$AWS_REGION" \
   --resolve-s3
 ```
+
+The deployment must choose exactly one SAM artifact mode: `--resolve-s3`, as
+shown above, or `--s3-bucket <bucket>`. A shared bucket uses a deterministic
+prefix containing the environment and stack ID. The two options cannot be
+combined, and targeted deployments accept the same artifact options.
 
 The manifest deploys these stacks in dependency order:
 
@@ -110,10 +139,11 @@ Engine, and read-only Policy through CloudFormation. A normal deployment does
 not require a second SDK provisioning command or a manual environment-variable
 handoff.
 
-On a fresh environment, the orchestrator may perform two CloudFormation passes:
-the first creates the Policy Engine and Gateway, and the second attaches the
-resulting Policy Engine identifier to the Gateway. This resolves the resource
-dependency without creating an out-of-band AgentCore resource.
+On a fresh environment, the orchestrator may perform two SAM passes for the
+`04-agentcore` stack: the first creates the Policy Engine and Gateway, and the
+second attaches the resulting Policy Engine identifier to the Gateway. This
+resolves the resource dependency without creating an out-of-band AgentCore
+resource.
 
 ## Registry governance
 

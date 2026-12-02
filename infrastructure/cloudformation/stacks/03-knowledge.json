@@ -1,0 +1,8 @@
+{
+  "Description": "OpsFusion knowledge artifact parameters.",
+  "Configuration": [
+    {"Key": "EnvironmentName", "Value": "${ENVIRONMENT_NAME}", "Default": "dev"},
+    {"Key": "DeploymentContractVersion", "Value": "${DEPLOYMENT_CONTRACT_VERSION}", "Default": "opsfusion.v1"},
+    {"Key": "ReleaseId", "Value": "${RELEASE_ID}", "Default": "local"}
+  ]
+}
